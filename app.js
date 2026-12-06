@@ -143,7 +143,7 @@ async function loadAll(){
         const spBy=new Map(sp.data.map(x=>[x.user_id,x])),pfBy=new Map(pf.data.map(x=>[x.user_id,x]));
         pr.data.forEach(p=>{
           const id=lid(p.id);
-          next.users.push({id,auth_id:p.id,email:p.email||(authUser&&p.id===authUser.id?authUser.email||'':''),name:p.full_name||'Student',role:p.role,status:p.account_status,created:p.created_at});
+          next.users.push({id,auth_id:p.id,email:p.email||(authUser&&p.id===authUser.id?authUser.email||'':''),name:p.full_name||'Student',role:p.role,status:p.account_status,avatar_url:(authUser&&p.id===authUser.id&&authUser.user_metadata&&authUser.user_metadata.avatar_url)||'',created:p.created_at});
           if(p.role==='student'){
             const s=spBy.get(p.id),q=pfBy.get(p.id);
             next.students.push({user_id:id,student_id:s?s.student_id:''});
@@ -508,7 +508,7 @@ function dash(u,path,title,sub,body){
    '<button class="sb-item sb-out" data-act="logout">'+ic('logout',20)+'<span>Logout</span></button></aside><div class="scrim" data-act="sb-close"></div>'+
    '<div class="app-main"><header class="app-top"><button class="icon-btn menu-btn2" data-act="sb-open" aria-label="Open menu">'+ic('menu',22)+'</button><span class="grow"></span>'+
    '<a class="top-ic" href="#/notifications" aria-label="Notifications'+(N?', '+N+' unread':'')+'">'+ic('bell',21)+(N?'<i class="dot"></i>':'')+'</a>'+
-   '<details class="user-menu"><summary><span class="avatar">'+esc(initials(u.name))+'</span><span class="um-text"><b>'+esc(u.name.split(' ')[0])+'</b><small>'+esc(subline)+'</small></span>'+ic('chevd',16)+'</summary><div class="um-pop"><a href="#/">View public site</a><a href="#/settings">Settings</a><button data-act="logout">Log out</button></div></details></header>'+
+   '<details class="user-menu"><summary><span class="avatar">'+(u.avatar_url?'<img src="'+esc(u.avatar_url)+'" alt="Profile photo">':esc(initials(u.name)))+'</span><span class="um-text"><b>'+esc(u.name.split(' ')[0])+'</b><small>'+esc(subline)+'</small></span>'+ic('chevd',16)+'</summary><div class="um-pop"><a href="#/">View public site</a><a href="#/settings">Settings</a><button data-act="logout">Log out</button></div></details></header>'+
    '<div class="app-content"><div class="dash-head"><h1>'+esc(title)+'</h1>'+(sub?'<p>'+esc(sub)+'</p>':'')+'</div>'+body+'</div></div></div>';
 }
 const stat=(label,value,icon,tone)=>'<div class="stat"><span class="st-ic t-'+(tone||'blue')+'">'+ic(icon||'grid',26)+'</span><div><b>'+esc(value)+'</b><span>'+esc(label)+'</span></div></div>';
@@ -604,7 +604,7 @@ route('/settings',vSettings,['student','admin','manager']);
 function vSettings(p,q,u){
   const th=ls.get('diu-theme')||'system';
   return dash(u,'/settings',u.role==='admin'?'Profile':'Settings','Manage your account, password and appearance.',
-   '<div class="two"><div class="panel"><h2>Account</h2><form data-form="settings-name" novalidate>'+msgBox+'<div class="field"><label for="st-name">Full name</label><input id="st-name" name="name" value="'+esc(u.name)+'" required></div><div class="field"><label for="st-mail">Email</label><input id="st-mail" value="'+esc(u.email)+'" disabled></div><button class="btn btn-primary">Save name</button></form></div>'+
+   '<div class="two"><div class="panel"><h2>Account</h2><div class="profile-photo-row"><div class="profile-photo-preview" id="profile-photo-preview">'+(u.avatar_url?'<img src="'+esc(u.avatar_url)+'" alt="Your profile photo">':esc(initials(u.name)))+'</div><div class="profile-photo-info"><b>Profile photo</b><p class="hint">Choose a clear photo (JPG, PNG or WebP, up to 3 MB).</p><div class="profile-photo-actions"><label class="btn btn-outline btn-sm" for="profile-photo-input">Change photo</label>'+(u.avatar_url?'<button type="button" class="btn btn-sm" data-act="remove-avatar">Remove</button>':'')+'</div><input class="sr-only" id="profile-photo-input" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose profile photo"></div></div><form data-form="settings-name" novalidate>'+msgBox+'<div class="field"><label for="st-name">Full name</label><input id="st-name" name="name" value="'+esc(u.name)+'" required></div><div class="field"><label for="st-mail">Email</label><input id="st-mail" value="'+esc(u.email)+'" disabled></div><button class="btn btn-primary">Save name</button></form></div>'+
    '<div class="panel"><h2>Change password</h2><form data-form="password" novalidate>'+msgBox+'<div class="field"><label for="pw-old">Current password</label><input id="pw-old" name="current" type="password" autocomplete="current-password" required></div><div class="field"><label for="pw-new">New password</label><input id="pw-new" name="password" type="password" minlength="8" autocomplete="new-password" required></div><div class="field"><label for="pw-c">Confirm new password</label><input id="pw-c" name="confirm_password" type="password" autocomplete="new-password" required></div><button class="btn btn-primary">Update password</button></form></div></div>'+
    '<div class="panel"><h2>Appearance</h2><div class="seg" role="group" aria-label="Theme">'+[['system','System'],['light','Light'],['dark','Dark']].map(t=>'<button class="btn'+(th===t[0]?' btn-primary':'')+'" data-act="theme" data-v="'+t[0]+'" aria-pressed="'+(th===t[0])+'">'+t[1]+'</button>').join('')+'</div></div>');
 }
@@ -938,8 +938,39 @@ F.password=async(f,fd)=>{
   toast('Password updated.');render(true);
 };
 
+/* ================= profile photo ================= */
+async function saveProfilePhoto(file){
+  const u=me();
+  if(!u||!u.auth_id)throw new Error('Please log in again and try once more.');
+  if(!sb||!sb.storage)throw new Error('Supabase Storage is not available.');
+  const allowed=['image/jpeg','image/png','image/webp'];
+  if(!allowed.includes(file.type))throw new Error('Please choose a JPG, PNG or WebP image.');
+  if(file.size>3*1024*1024)throw new Error('The photo must be 3 MB or smaller.');
+  const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+  const path=u.auth_id+'/avatar.'+ext;
+  const {error:uploadError}=await sb.storage.from('profile-photos').upload(path,file,{cacheControl:'3600',upsert:true,contentType:file.type});
+  if(uploadError)throw uploadError;
+  const {data}=sb.storage.from('profile-photos').getPublicUrl(path);
+  const url=data.publicUrl+'?v='+Date.now();
+  const {data:updated,error}=await sb.auth.updateUser({data:{avatar_url:url}});
+  if(error)throw error;
+  authUser=updated.user||authUser;
+  await loadAll();
+  toast('Profile photo updated.');
+  render(true);
+}
 /* ================= click actions ================= */
 const A={};
+A['remove-avatar']=async()=>{
+  if(!sb)throw new Error('Supabase connection is unavailable.');
+  const {data,error}=await sb.auth.updateUser({data:{avatar_url:null}});
+  if(error)throw error;
+  authUser=data.user||authUser;
+  await loadAll();
+  toast('Profile photo removed.');
+  render(true);
+};
+
 A.menu=el=>{const n=$('#nav');const o=n.classList.toggle('open');el.setAttribute('aria-expanded',o?'true':'false');};
 A.logout=async()=>{
   if(sb)await sb.auth.signOut();
@@ -1077,6 +1108,11 @@ document.addEventListener('submit',async e=>{
   const h=F[f.dataset.form];if(!h)return;
   const b=$('.form-msg',f);if(b)b.hidden=true;
   try{await h(f,new FormData(f));}catch(err){console.error(err);formError(f,niceErr(err));}
+});
+document.addEventListener('change',async e=>{
+  const input=e.target.closest('#profile-photo-input');
+  if(!input||!input.files||!input.files[0])return;
+  try{await saveProfilePhoto(input.files[0]);}catch(err){console.error(err);toast(niceErr(err),'danger');input.value='';}
 });
 document.addEventListener('change',e=>{
   const s=e.target.closest('select[data-autosubmit]');
