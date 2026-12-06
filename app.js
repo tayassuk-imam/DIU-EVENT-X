@@ -93,7 +93,7 @@ const lid=u=>{if(!u)return null;if(!uidMap.has(u))uidMap.set(u,++uidSeq);return 
 const hhmm=t=>t?String(t).slice(0,5):'';
 const nz=v=>(v===''||v==null)?null:v;
 const must=async p=>{const r=await p;if(r.error)throw r.error;return r.data;};
-async function changed(q){const rows=await must(q.select('id'));if(!rows||!rows.length)throw new Error('Nothing was changed. You may not have permission, or the record no longer exists.');return rows;}
+async function changed(q){const rows=await must(q.select('*'));if(!rows||!rows.length)throw new Error('Nothing was changed. You may not have permission, or the record no longer exists.');return rows;}
 function niceErr(e){
   const m=String((e&&e.message)||e||'');
   if(/student_profiles_student_id|student_id/i.test(m)&&e&&e.code==='23505')return 'That Student ID is already registered.';
