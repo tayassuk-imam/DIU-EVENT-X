@@ -453,7 +453,6 @@ function vLogin(p,q,u){
    '<button class="btn btn-primary btn-block btn-lg">Login '+ic('arrowr',18)+'</button></form>'+
    '<div class="or"><span>OR</span></div>'+
    '<button class="btn btn-block sso" data-act="sso" data-p="Google">'+G_ICON+'Continue with Google</button><button class="btn btn-block sso" data-act="sso" data-p="Microsoft">'+M_ICON+'Continue with Microsoft</button>'+
-   '<div class="demo"><p class="lbl">Try a demo account</p><div class="demo-btns"><button class="btn btn-sm" data-act="demo" data-role="student">Student</button><button class="btn btn-sm" data-act="demo" data-role="admin">Admin</button><button class="btn btn-sm" data-act="demo" data-role="manager">Manager</button></div><p class="hint">Every demo account uses the password <b>password</b>.</p></div>',
    'Don\'t have an account? <a href="#/register"><b>Register</b></a>');
 }
 route('/register',vRegister);
