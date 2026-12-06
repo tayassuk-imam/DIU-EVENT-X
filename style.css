@@ -445,3 +445,11 @@ button.profile-photo-preview:focus-visible{outline:3px solid var(--primary);outl
 #dlg:has(.photo-lightbox)::backdrop{background:rgba(3,8,20,.82)}
 #dlg:has(.photo-lightbox) .photo-lightbox p{color:rgba(255,255,255,.78)}
 #dlg:has(.photo-lightbox) .photo-lightbox-close{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff}
+.profile-avatar {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center;
+    image-rendering: auto;
+}
