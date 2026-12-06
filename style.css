@@ -490,3 +490,28 @@ img {
     image-rendering: auto;
     filter: none !important;
 }
+/* Improve Image Rendering Quality */
+
+img {
+    image-rendering: auto !important;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: translateZ(0);
+    filter: none !important;
+}
+
+/* Prevent Unnecessary Image Scaling */
+
+img {
+    max-width: 100%;
+}
+
+/* Keep Image Quality in Cards */
+
+.event-card img,
+.profile-avatar,
+.gallery img {
+    object-fit: cover;
+    transform: none;
+    filter: none !important;
+}
