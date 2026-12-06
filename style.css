@@ -453,3 +453,40 @@ button.profile-photo-preview:focus-visible{outline:3px solid var(--primary);outl
     object-position: center;
     image-rendering: auto;
 }
+/* Global Image Clarity Fix */
+
+img {
+    image-rendering: auto;
+    filter: none !important;
+    opacity: 1;
+    -webkit-filter: none !important;
+}
+
+/* Prevent Image Distortion */
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+/* Profile and Avatar Images */
+
+.profile-avatar,
+.avatar,
+.user-avatar {
+    object-fit: cover;
+    image-rendering: auto;
+    filter: none !important;
+}
+
+/* Event Images */
+
+.event-image,
+.event-card img,
+.gallery img {
+    width: 100%;
+    height: auto;
+    object-fit: cover;
+    image-rendering: auto;
+    filter: none !important;
+}
