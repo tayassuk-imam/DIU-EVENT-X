@@ -792,7 +792,45 @@ function vReports(p,q,u){
 
 /* ================= form handlers ================= */
 const F={};
-const formError=(f,m)=>{const b=$('.form-msg',f);if(b){b.textContent=m;b.hidden=false;b.scrollIntoView({block:'nearest'});}else toast(m,'danger');return false;};
+const ensureFormFeedbackStyles=()=>{
+  if($('#diu-form-feedback-styles'))return;
+  const st=document.createElement('style');st.id='diu-form-feedback-styles';
+  st.textContent=`
+    form[data-form] .form-msg{padding:13px 16px;margin:0 0 18px;border:1px solid #f3a6ae;border-radius:13px;background:linear-gradient(135deg,#fff1f2,#ffe4e8);color:#9f1239;font-size:14px;font-weight:650;line-height:1.5;box-shadow:0 8px 22px rgba(190,24,93,.08)}
+    form[data-form] .field.has-error input,form[data-form] .field.has-error select,form[data-form] .field.has-error textarea{border-color:#e11d48!important;box-shadow:0 0 0 3px rgba(225,29,72,.10)!important}
+    form[data-form] .field-error{display:flex;align-items:flex-start;gap:7px;margin-top:7px;color:#e11d48;font-size:12px;font-weight:600;line-height:1.45;animation:diuErrorIn .18s ease-out}
+    form[data-form] .field-error:before{content:'!';display:inline-grid;place-items:center;flex:0 0 16px;width:16px;height:16px;border-radius:50%;background:#ffe4e6;color:#be123c;font-size:11px;font-weight:800}
+    form[data-form] .field.has-error label{color:#be123c}
+    @keyframes diuErrorIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+    @media(prefers-reduced-motion:reduce){form[data-form] .field-error{animation:none}}
+  `;document.head.appendChild(st);
+};
+const clearFieldError=field=>{
+  if(!field)return;
+  field.removeAttribute('aria-invalid');
+  const wrap=field.closest('.field');if(!wrap)return;
+  wrap.classList.remove('has-error');
+  const hint=$('.field-error',wrap);if(hint)hint.remove();
+};
+const formError=(f,m,fieldName)=>{
+  ensureFormFeedbackStyles();
+  const b=$('.form-msg',f);
+  if(b){b.textContent=m;b.hidden=false;b.setAttribute('role','alert');b.setAttribute('aria-live','assertive');}
+  else toast(m,'danger');
+  if(fieldName){
+    const field=f.elements.namedItem(fieldName);
+    if(field){
+      clearFieldError(field);
+      field.setAttribute('aria-invalid','true');
+      const wrap=field.closest('.field');
+      if(wrap){wrap.classList.add('has-error');const hint=document.createElement('div');hint.className='field-error';hint.textContent=m;wrap.appendChild(hint);}
+      field.focus({preventScroll:true});
+      field.scrollIntoView({behavior:'smooth',block:'center'});
+    }
+  }
+  if(b)b.scrollIntoView({behavior:'smooth',block:'center'});
+  return false;
+};
 const need=(...roles)=>{const u=me();if(!u||roles.indexOf(u.role)<0){toast('You do not have access to that action.','danger');return null;}return u;};
 const val=(fd,k)=>String(fd.get(k)||'').trim();
 const emailOk=s=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
@@ -878,54 +916,35 @@ F.profile=async(f,fd)=>{
 };
 F.submit=async(f,fd)=>{
   const u=need('student');if(!u)return;
-  if(!sb)return formError(f,'Supabase connection is unavailable. Check supabase-config.js and internet access.');
-
-  const v={
-    title:val(fd,'title'),
-    category_id:Number(fd.get('category_id')),
-    department_id:Number(fd.get('department_id'))||null,
-    organizer:val(fd,'organizer'),
-    description:val(fd,'description'),
-    date:val(fd,'event_date'),
-    time:val(fd,'event_time'),
-    location:val(fd,'location'),
-    deadline:val(fd,'registration_deadline'),
-    link:val(fd,'registration_link')
-  };
-
-  if(!v.title||!v.category_id||!v.organizer||!v.description||!v.date)
-    return formError(f,'Event name, category, organizer, description and date are required.');
-  if(v.date<today())return formError(f,'The event date cannot be in the past.');
-  if(v.deadline&&v.deadline>v.date)return formError(f,'The registration deadline must be on or before the event date.');
-  if(v.link&&!safeUrl(v.link))return formError(f,'The registration link must start with http:// or https://.');
-
-  const row={
-    submitter_id:u.auth_id,
-    title:v.title,
-    category_id:v.category_id,
-    department_id:v.department_id,
-    organizer:v.organizer,
-    description:v.description,
-    event_date:v.date,
-    event_time:nz(v.time),
-    location:v.location,
-    registration_deadline:nz(v.deadline),
-    registration_link:v.link,
-    status:'pending'
-  };
-
-  const btn=$('button[type="submit"]',f);
-  const oldText=btn?btn.textContent:'';
+  const v={title:val(fd,'title'),category_id:+fd.get('category_id'),department_id:+fd.get('department_id')||null,organizer:val(fd,'organizer'),description:val(fd,'description'),date:val(fd,'event_date'),time:val(fd,'event_time'),location:val(fd,'location'),deadline:val(fd,'registration_deadline'),link:val(fd,'registration_link')};
+  // Validate one field at a time. The form is never re-rendered on validation errors,
+  // so every other value typed by the student remains exactly as entered.
+  if(!v.title)return formError(f,'Enter the event name.','title');
+  if(!v.category_id)return formError(f,'Choose an event category.','category_id');
+  if(!v.organizer)return formError(f,'Enter the organizer name.','organizer');
+  if(!v.description)return formError(f,'Add a short event description.','description');
+  if(!v.date)return formError(f,'Choose the event date.','event_date');
+  if(v.date<today())return formError(f,'Choose today or a future date.','event_date');
+  if(v.deadline&&v.deadline>v.date)return formError(f,'Registration deadline must be on or before the event date.','registration_deadline');
+  // Help students who type a domain without the protocol instead of making them retype it.
+  if(v.link&&!/^https?:\/\//i.test(v.link)&&/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(v.link)){
+    v.link='https://'+v.link;
+    const linkInput=f.elements.namedItem('registration_link');if(linkInput)linkInput.value=v.link;
+  }
+  if(v.link&&!safeUrl(v.link))return formError(f,'Enter a valid link, for example https://example.com. Only the registration link needs to be corrected; your other entries will stay saved in this form.','registration_link');
+  if(!sb)return formError(f,'Database connection is unavailable. Please check your connection and try again.');
+  const btn=f.querySelector('[type="submit"]');
   try{
-    if(btn){btn.disabled=true;btn.textContent='Submitting...';}
-    const {error}=await sb.from('event_submissions').insert(row);
+    if(btn){btn.disabled=true;btn.dataset.originalText=btn.textContent;btn.textContent='Submitting…';}
+    const {error}=await sb.from('event_submissions').insert({submitter_id:u.auth_id,title:v.title,category_id:v.category_id,department_id:v.department_id,organizer:v.organizer,description:v.description,event_date:v.date,event_time:nz(v.time),location:v.location,registration_deadline:nz(v.deadline),registration_link:nz(v.link)});
     if(error)throw error;
-    await after('Submitted for approval.');
+    f.reset();
+    await after('Your post has been submitted successfully for approval.');
   }catch(err){
-    console.error('Submit Post Error:',err);
-    formError(f,'Submission failed: '+niceErr(err));
+    console.error('Student post submission failed:',err);
+    formError(f,niceErr(err));
   }finally{
-    if(btn){btn.disabled=false;btn.textContent=oldText||'Submit for approval';}
+    if(btn){btn.disabled=false;btn.textContent=btn.dataset.originalText||'Submit for approval';delete btn.dataset.originalText;}
   }
 };
 F.event=async(f,fd)=>{
@@ -1127,6 +1146,8 @@ document.addEventListener('change',e=>{
 document.addEventListener('change',e=>{const s=e.target.closest('select[data-nav]');if(s)go(s.value);});
 document.addEventListener('click',e=>{$$('details.more[open],details.user-menu[open]').forEach(d=>{if(!d.contains(e.target))d.removeAttribute('open');});});
 document.addEventListener('input',e=>{
+  const field=e.target.closest('form[data-form] input,form[data-form] select,form[data-form] textarea');
+  if(field&&field.getAttribute('aria-invalid')==='true')clearFieldError(field);
   const i=e.target.closest('input[data-filter]');if(!i)return;
   const k=i.value.trim().toLowerCase();
   $$('#'+i.dataset.filter+' tbody tr').forEach(r=>{r.hidden=k&&r.textContent.toLowerCase().indexOf(k)<0;});
